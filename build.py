@@ -65,7 +65,8 @@ PCB_LOCAL  = [(29.0, 6.85), (29.0, 16.95), (26.75, 16.95), (26.75, 19.65), (0.0,
 HOLES_LOCAL = [(19.35, 17.40), (6.49, 11.75)]       # battery-side hole (1.9), hinge-side (1.6):
                                 # calipers: 12.3 between hole edges, hole edges 1.3 / 7.1 from the
                                 # battery edge; x of the battery-side hole from the ChArUco photo
-USB_LOCAL  = (5.1, 13.2, -1.65)                     # USB-C shell x-range and mouth y (photo)
+USB_LOCAL  = (4.72, 13.57, -1.65)                 # USB-C shell x-range (8.85 measured, centre from
+                                # the photo) and mouth y (photo)
 PCB_AT     = (4.57, 5.86)       # where the battery-side hole sits in the box (test fits;
                                 # board kept where it clears the USB-side wall)
 _OFF       = (PCB_AT[0] - HOLES_LOCAL[0][0], PCB_AT[1] - HOLES_LOCAL[0][1])
