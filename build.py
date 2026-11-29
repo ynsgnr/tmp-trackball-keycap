@@ -48,30 +48,36 @@ SCREW_EDGE = 4.4                # screw centre to the +X end
 SCREW_LEN  = 4.0                # screw length under the head
 SCREW_GRIP = 2.6                # thread left to bite into the top-shell post
 SCREW_HOLE = 1.6                # prints ~1.4-1.5: passes the thread, seats the 2.0 head
-DRIVER_D   = 3.2                # counterbore for the head and screwdriver shaft
+DRIVER_D   = 2.6                # counterbore for the 2.0 head and a slim screwdriver shaft
 LEDGE_T    = 1.0                # shell's hinge ledge thickness
 
 # ---- electronics ------------------------------------------------------------
 PCB_T      = 1.0
 PCB_FROM_BOTTOM = 6.0           # box underside up to the PCB standing plane (its underside)
 PCB_FROM_TOP    = 7.0           # PCB standing plane up to the highest point of the lip
-SUPPORTS   = [((-14.4, 6.6), "wall"), ((-14.3, -4.3), "wall"),   # side supports: 1 mm wide
-              ((9.5, 7.3), "boss"), ((9.6, -8.5), "boss")]     # bars from the wall (hinge
-STAND_W    = 1.0                # corners) or the screw boss towards these points, ending 1 mm
                                 # past the PCB edge
 PCB_UNDER  = 3.0                # tallest part under the PCB (side button)
-PCB_SHIFT  = (-0.95, 0.80)      # correction to the first outline estimate (holes + test fit)
-PCB_SHAPE  = [(x + PCB_SHIFT[0], y + PCB_SHIFT[1]) for x, y in
-              [(-14.2, 6.3), (-13.4, 7.1), (11, 7.1), (11, 4.85), (14.8, 4.85), (14.8, -6.2),
-               (11.2, -6.2), (11.2, -11.75), (-9.6, -11.75), (-14.2, -4.9)]]   # (*) outline
-PCB_HOLES  = [(4.57, 5.66), (-7.96, 0.99)]          # locating holes, ~2.0 mm: measured on
-                                # the original base (ref/original_base.jpg) against its screws,
-                                # then moved 1 mm towards the hinge after a test fit, and the
-                                # hinge-side one 1 mm towards the battery after another
-USB_X      = (-10.0, -2.4)      # USB-C shell across X, measured on ref/pcb_test_fit.webp
-USB_Y0     = -12.6              # USB-C mouth (it overhangs the PCB edge)
+# PCB in its own frame: x from the hinge end, y from the USB edge (caliper-measured
+# holes and size; outline traced from ref/pcb_test_fit.webp and scaled to 29.0 x 19.64)
+PCB_LOCAL  = [(29.0, 6.85), (29.0, 16.95), (26.75, 16.95), (26.75, 19.65), (0.0, 19.65),
+              (0.0, 10.35), (0.1, 8.4), (0.45, 6.45), (0.75, 4.55), (1.1, 2.6), (2.1, 0.65),
+              (3.3, 0.0), (26.7, 0.0), (26.7, 6.85)]
+HOLES_LOCAL = [(19.35, 17.60), (6.70, 11.63)]       # battery-side hole (2.06), hinge-side (1.74)
+USB_LOCAL  = (5.1, 13.2, -1.65)                     # USB-C shell x-range and mouth y (photo)
+PCB_AT     = (4.57, 6.06)       # where the battery-side hole sits in the box (test fits;
+                                # +0.4 y so the measured 19.64 board clears the USB-side wall)
+_OFF       = (PCB_AT[0] - HOLES_LOCAL[0][0], PCB_AT[1] - HOLES_LOCAL[0][1])
+SUPPORTS_LOCAL = [((0.4, 18.1), "wall"), ((0.5, 7.2), "wall"),     # side supports (1 mm wide
+                  ((24.3, 18.3), "boss"), ((24.4, 3.0), "boss")]    # bars) from the wall at the
+STAND_W    = 1.0                # hinge corners or from the screw bosses towards these PCB-frame
+                                # points, ending 1 mm past the PCB edge
+SUPPORTS   = [((x + _OFF[0], y + _OFF[1]), a) for (x, y), a in SUPPORTS_LOCAL]
+PCB_SHAPE  = [(x + _OFF[0], y + _OFF[1]) for x, y in PCB_LOCAL]
+PCB_HOLES  = [(x + _OFF[0], y + _OFF[1]) for x, y in HOLES_LOCAL]
+USB_X      = (USB_LOCAL[0] + _OFF[0], USB_LOCAL[1] + _OFF[0])
+USB_Y0     = USB_LOCAL[2] + _OFF[1]                 # USB-C mouth (it overhangs the PCB edge)
 USB_BELOW  = 1.6                # how far the shell reaches below the PCB underside
-PEG_D      = 1.0                # peg in those holes: 0.5 mm slack all round
+PEG_D      = 1.0                # pegs: 0.37 / 0.53 mm slack in the 1.74 / 2.06 holes
 BATTERY    = (20.0, 5.2, 9.0)   # length, width, height standing on edge; seen from
                                 # above the pouch has fully rounded ends
 BAT_X      = 0.0                # battery centre along X (where the bay is widest)
@@ -87,7 +93,7 @@ LIP_END_Y  = 6.0                #   screw end, |y| below this (between the bosse
 HINGE_GAP  = 14.0               #   ...and not within this width at the hinge
 WIN_X      = (-12.0, 11.5)      # USB-C + power switch opening along X
 SILL_H     = 3.0                # wall left under that opening, from the box underside
-BTN_Y      = (-1.5 + PCB_SHIFT[1], 5.5 + PCB_SHIFT[1])   # (*) underside-button access, +X wall
+BTN_Y      = (-0.7, 6.3)        # (*) underside-button access, +X wall
 
 # ---- hinge (at the -X end, stacked in z) ------------------------------------
 TAB_W      = 10.0               # width of both tabs
@@ -155,7 +161,11 @@ def screw_bosses():
         add = add.union(cyl(x, y, DRIVER_D + 2 * MIN_T, (Z0, SEAM)))
         cut = cut.union(cyl(x, y, SCREW_HOLE, (Z0 - 1, SEAM + 1)))
         cut = cut.union(cyl(x, y, DRIVER_D, (Z0 - 1, seat)))
-    return add.intersect(outline(0, (Z0, SEAM))), cut
+    # thinned where the PCB drops in: flat CLR clear of the outline above the standing plane
+    # (below it the full boss stays, under the PCB edge)
+    clear = list(Polygon(PCB_SHAPE).buffer(CLR, join_style=2).exterior.coords)[:-1]
+    room = cq.Workplane("XY").workplane(offset=ZPCB).polyline(clear).close().extrude(SEAM + 1 - ZPCB)
+    return add.intersect(outline(0, (Z0, SEAM))).cut(room), cut
 
 
 def support_plans():
@@ -174,9 +184,12 @@ def support_plans():
         n = (dx * dx + dy * dy) ** 0.5
         dx, dy = dx / n, dy / n
         ray = LineString([root, (root.x + 20 * dx, root.y + 20 * dy)])
-        hit = ray.intersection(Polygon(PCB_SHAPE).exterior)          # where it meets the PCB edge
-        edge = min(getattr(hit, "geoms", [hit]), key=root.distance)
-        reach = root.distance(edge) + 1.0                             # 1 mm under the PCB
+        if Polygon(PCB_SHAPE).contains(root):                         # anchor already under the PCB
+            reach = root.distance(tip)
+        else:
+            hit = ray.intersection(Polygon(PCB_SHAPE).exterior)      # where it meets the PCB edge
+            edge = min(getattr(hit, "geoms", [hit]), key=root.distance)
+            reach = root.distance(edge) + 1.0                         # 1 mm under the PCB
         plans.append(LineString([(root.x - 0.4 * dx, root.y - 0.4 * dy),
                                  (root.x + reach * dx, root.y + reach * dy)])
                      .buffer(STAND_W / 2, cap_style=2))
@@ -281,7 +294,7 @@ def validate(box):
     hinge_zone = slab((XH - 1, XH + 3), (-TAB_W / 2, TAB_W / 2), (SEAM, Z_TOP + 1))
     failures = {
         "box is one solid":                  box.solids().size() != 1,
-        "PCB outline fits inside the walls": not room.contains(pcb_plan),
+        "PCB outline 0.15 clear of the walls": not RIM.buffer(-WALL - 0.15).contains(pcb_plan),
         "PCB touches only its pegs":           overlap(pcb) - pegs > 0.01,
         "battery fits inside the walls":     not room.contains(bat),
         "battery touches nothing":
@@ -300,6 +313,9 @@ def validate(box):
         "screw bosses inside the rim outline":
             not RIM.buffer(-MIN_T).contains(rect(XS - SCREW_EDGE - 0.1, -SCREW_DY / 2,
                                                  XS - SCREW_EDGE + 0.1, SCREW_DY / 2)),
+        "screw-boss wall beside the PCB at least 0.5":
+            min(Polygon(PCB_SHAPE).buffer(CLR).exterior.distance(Point(XS - SCREW_EDGE, y))
+                for y in (SCREW_DY / 2, -SCREW_DY / 2)) - DRIVER_D / 2 < 0.5,
         "no feature under two extrusions wide":
             min(WALL, SKIRT_OUT - CLR, PEG_D, SUPPORT_D, CLIP_TOP_T, TAB_T) < MIN_T - 1e-6,
     }

@@ -23,18 +23,19 @@ EDGE_PX = [(1067, 1360), (1067, 1620), (1128, 1620), (1128, 1690), (1860, 1690),
            (1130, 1183), (1130, 1360)]
 HOLES_PX = [(1647.5, 1493.5), (1310.75, 1641.5)]
 USB_PX = (1499, 1721, 1140)                   # shell u-range and mouth v
-edge_mm = np.array([to_mm(p) for p in EDGE_PX])
-o = np.array([edge_mm[:, 0].min(), edge_mm[:, 1].min()])      # origin: hinge end / USB edge
-L = edge_mm - o                               # box axes: +x = screw end, +y = battery edge
-holes = [to_mm(h) - o for h in HOLES_PX]
-ua, ub = to_mm((USB_PX[1], USB_PX[2])) - o, to_mm((USB_PX[0], USB_PX[2])) - o
+edge_mm = np.array([to_mm(p) for p in EDGE_PX])   # traced edges (used for the photo overlay)
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from build import PCB_LOCAL, HOLES_LOCAL, USB_LOCAL   # caliper-measured model used by build.py
+L = np.array(PCB_LOCAL)
+holes = [np.array(h) for h in HOLES_LOCAL]
+HOLE_D = (2.06, 1.74)
 W_, H_ = L[:, 0].max(), L[:, 1].max()
-usb = (ua[0], ub[0]); usb_y0 = ua[1]
+usb = USB_LOCAL[:2]; usb_y0 = USB_LOCAL[2]
 
 fig, ax = plt.subplots(figsize=(10.5, 7.2))
 ax.add_patch(P(L, closed=True, fc="#3a9a5b", ec="k", lw=1.5, alpha=.85))
-for h in holes:
-    ax.add_patch(Circle(h, 1.0, fc="w", ec="k")); ax.plot(*h, "k+")
+for h, d in zip(holes, HOLE_D):
+    ax.add_patch(Circle(h, d / 2, fc="w", ec="k")); ax.plot(*h, "k+")
 ax.add_patch(Rectangle((min(usb), usb_y0), abs(usb[1] - usb[0]), 8.0, fc="#bbb", ec="k", alpha=.85))
 ax.text(np.mean(usb), usb_y0 + 4.5, "USB-C\n%.1f wide" % abs(usb[1] - usb[0]), ha="center", va="center", fontsize=8)
 
@@ -50,7 +51,7 @@ def dim(a, b, off, txt, vert=False):
     else:
         ax.text(m[0], m[1] + (0.4 if off > 0 else -0.4), txt, ha="center", va="bottom" if off > 0 else "top", fontsize=9)
 
-xt = W_; yt0, yt1 = L[1, 1], L[0, 1]           # tongue tip and its edges
+yt0, yt1 = L[1, 1], L[0, 1]                    # tongue edges
 xn = L[2, 0]                                   # notch inner edge
 dim((0, H_), (W_, H_), 2.0, "%.1f overall" % W_)
 dim((W_, 0), (W_, H_), 5.0, "%.1f overall" % H_, vert=True)
@@ -58,20 +59,20 @@ dim((W_, yt1), (W_, yt0), 1.6, "%.1f tongue" % (yt0 - yt1), vert=True)
 dim((xn, 0), (W_, 0), -2.4, "%.1f" % (W_ - xn))
 dim((0, 0), (xn, 0), -2.4, "%.1f" % xn)
 ax.text(1.2, 0.8, "rounded\ncorner", fontsize=7)
-for h in holes:
-    ax.text(h[0], h[1] - 1.5, "Ø≈2.0 (%.1f, %.1f)" % tuple(h), ha="center", va="top", fontsize=8)
+for h, d in zip(holes, HOLE_D):
+    ax.text(h[0], h[1] - 1.4, "Ø%.2f (%.2f, %.2f)" % (d, *h), ha="center", va="top", fontsize=8)
 ax.plot(*zip(*holes), "k--", lw=.7); m = (holes[0] + holes[1]) / 2
-ax.text(m[0], m[1] + .6, "%.1f c-c" % np.linalg.norm(holes[0] - holes[1]), fontsize=8, ha="center")
+ax.text(m[0], m[1] + .6, "%.2f c-c" % np.linalg.norm(holes[0] - holes[1]), fontsize=8, ha="center")
 for x, y, t in ((W_ / 2, -6.6, "USB / switch edge"), (W_ / 2, H_ + 4.3, "battery edge"),
                 (-4.5, H_ / 2, "hinge\nend"), (W_ + 10.5, H_ / 2, "screw\nend")):
     ax.text(x, y, t, ha="center", va="center", fontsize=9, color="#555")
-ax.text(W_ / 2, 7.2, "component side up · 1.0 thick (\"FR4-1MM\" on silk)\n~4 mm parts on top, ~3 mm side button below\ntraced from photo, about ±0.5",
+ax.text(W_ / 2, 7.2, "component side up · 1.0 thick (\"FR4-1MM\" on silk)\n~4 mm parts on top, ~3 mm side button below\nholes and size: calipers; outline shape: traced from photo",
         ha="center", fontsize=8, color="w")
 ax.set_xlim(-8, W_ + 14); ax.set_ylim(-8.5, H_ + 6); ax.set_aspect("equal"); ax.axis("off")
 ax.set_title("Trackball PCB HG66-8208BV3, top view (mm; origin = hinge end / USB edge)", fontsize=10)
 plt.tight_layout(); plt.savefig("docs/pcb_outline.png", dpi=110); plt.close(fig)
 
-# ---- the traced outline over the photo, with the main dimensions ----
+# ---- the traced outline over the photo (photo-scale numbers, about +-0.5) ----
 im = Image.open("ref/pcb_test_fit.webp").convert("RGB")
 crop = (1000, 1100, 1920, 1780)
 fig, ax = plt.subplots(figsize=(9, 6.8))
