@@ -62,10 +62,12 @@ PCB_UNDER  = 3.0                # tallest part under the PCB (side button)
 PCB_LOCAL  = [(29.0, 6.85), (29.0, 16.95), (26.75, 16.95), (26.75, 19.65), (0.0, 19.65),
               (0.0, 10.35), (0.1, 8.4), (0.45, 6.45), (0.75, 4.55), (1.1, 2.6), (2.1, 0.65),
               (3.3, 0.0), (26.7, 0.0), (26.7, 6.85)]
-HOLES_LOCAL = [(19.35, 17.60), (6.70, 11.63)]       # battery-side hole (2.06), hinge-side (1.74)
+HOLES_LOCAL = [(19.35, 17.40), (6.49, 11.75)]       # battery-side hole (1.9), hinge-side (1.6):
+                                # calipers: 12.3 between hole edges, hole edges 1.3 / 7.1 from the
+                                # battery edge; x of the battery-side hole from the ChArUco photo
 USB_LOCAL  = (5.1, 13.2, -1.65)                     # USB-C shell x-range and mouth y (photo)
-PCB_AT     = (4.57, 6.06)       # where the battery-side hole sits in the box (test fits;
-                                # +0.4 y so the measured 19.64 board clears the USB-side wall)
+PCB_AT     = (4.57, 5.86)       # where the battery-side hole sits in the box (test fits;
+                                # board kept where it clears the USB-side wall)
 _OFF       = (PCB_AT[0] - HOLES_LOCAL[0][0], PCB_AT[1] - HOLES_LOCAL[0][1])
 SUPPORTS_LOCAL = [((0.4, 18.1), "wall"), ((0.5, 7.2), "wall"),     # side supports (1 mm wide
                   ((24.3, 18.3), "boss"), ((24.4, 3.0), "boss")]    # bars) from the wall at the
@@ -77,7 +79,7 @@ PCB_HOLES  = [(x + _OFF[0], y + _OFF[1]) for x, y in HOLES_LOCAL]
 USB_X      = (USB_LOCAL[0] + _OFF[0], USB_LOCAL[1] + _OFF[0])
 USB_Y0     = USB_LOCAL[2] + _OFF[1]                 # USB-C mouth (it overhangs the PCB edge)
 USB_BELOW  = 1.6                # how far the shell reaches below the PCB underside
-PEG_D      = 1.0                # pegs: 0.37 / 0.53 mm slack in the 1.74 / 2.06 holes
+PEG_D      = 1.0                # pegs: 0.30 / 0.45 mm slack in the 1.6 / 1.9 holes
 BATTERY    = (20.0, 5.2, 9.0)   # length, width, height standing on edge; seen from
                                 # above the pouch has fully rounded ends
 BAT_X      = 0.0                # battery centre along X (where the bay is widest)

@@ -28,7 +28,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspa
 from build import PCB_LOCAL, HOLES_LOCAL, USB_LOCAL   # caliper-measured model used by build.py
 L = np.array(PCB_LOCAL)
 holes = [np.array(h) for h in HOLES_LOCAL]
-HOLE_D = (2.06, 1.74)
+HOLE_D = (1.9, 1.6)
 W_, H_ = L[:, 0].max(), L[:, 1].max()
 usb = USB_LOCAL[:2]; usb_y0 = USB_LOCAL[2]
 
