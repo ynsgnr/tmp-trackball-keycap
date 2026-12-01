@@ -55,15 +55,14 @@ ax.text(B.XH - 4.5, 0, "HINGE\nEND", ha="center", va="center", fontsize=10, weig
 ax.text(B.XS + 4.5, 0, "SCREW\nEND", ha="center", va="center", fontsize=10, weight="bold", color="#777")
 ax.text(0, B.YU - 4.2, "USB-C / SWITCH SIDE (opening)", ha="center", fontsize=10, weight="bold", color="#777")
 ax.text(0, B.YB + 3.6, "BATTERY SIDE", ha="center", fontsize=10, weight="bold", color="#777")
-notes = [((B.PCB_HOLES[0][0], B.PCB_HOLES[0][1]), (6, 0.5), "pin B Ø1.0\n(hole Ø1.9)"),
-         ((B.PCB_HOLES[1][0], B.PCB_HOLES[1][1]), (-4, 4.5), "pin A Ø1.0\n(hole Ø1.6)"),
+notes = [((B.PCB_HOLES[0][0], B.PCB_HOLES[0][1]), (6, 0.5), "pin B Ø%.1f\n(hole Ø1.9)" % B.PEG_D[0]),
+         ((B.PCB_HOLES[1][0], B.PCB_HOLES[1][1]), (-4, 4.5), "pin A Ø%.1f\n(hole Ø1.6)" % B.PEG_D[1]),
          ((B.XS - B.SCREW_EDGE, B.SCREW_DY / 2), (6, 12.5), "screw boss"),
          ((B.XS - B.SCREW_EDGE, -B.SCREW_DY / 2), (6, -13), "screw boss"),
          ((np.mean(ux), np.mean(uy)), (-3, -6.5), "USB-C support block\n(below cut, %.1f high)" % (B.ZPCB - B.USB_BELOW - B.CLR - Z0)),
          ((0, 10.7), (-2, 10.7), "battery bay"),
-         ((B.XH + 2.0, 0), (-12, -2), "hinge (tabs at rim)"),
+         ((B.XH + 1.0, 0), (-12, -2), "hinge tabs sit above,\nat the wall top"),
          ((B.XS + 0.3, np.mean(B.BTN_Y)), (B.XS + 5.5, 9), "side-button\nhole"),
-         ((-14.6, 6.9), (-9.5, 12.5), "side support"),
          ((-14.6, -4.4), (-11, -8.5), "side support"),
          ((5.5, 7.4), (2, 3.5), "rail")]
 for xy, txt_xy, t in notes:

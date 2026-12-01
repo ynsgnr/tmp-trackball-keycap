@@ -70,7 +70,7 @@ USB_LOCAL  = (4.72, 13.57, -1.65)                 # USB-C shell x-range (8.85 me
 PCB_AT     = (4.57, 5.86)       # where the battery-side hole sits in the box (test fits;
                                 # board kept where it clears the USB-side wall)
 _OFF       = (PCB_AT[0] - HOLES_LOCAL[0][0], PCB_AT[1] - HOLES_LOCAL[0][1])
-SUPPORTS_LOCAL = [((0.4, 18.1), "wall"), ((0.5, 7.2), "wall"),     # side supports (1 mm wide
+SUPPORTS_LOCAL = [((0.5, 7.2), "wall"),                             # side supports (1 mm wide
                   ((24.3, 18.3), "boss"), ((24.4, 3.0), "boss")]    # bars) from the wall at the
 STAND_W    = 1.0                # hinge corners or from the screw bosses towards these PCB-frame
                                 # points, ending 1 mm past the PCB edge
@@ -80,7 +80,7 @@ PCB_HOLES  = [(x + _OFF[0], y + _OFF[1]) for x, y in HOLES_LOCAL]
 USB_X      = (USB_LOCAL[0] + _OFF[0], USB_LOCAL[1] + _OFF[0])
 USB_Y0     = USB_LOCAL[2] + _OFF[1]                 # USB-C mouth (it overhangs the PCB edge)
 USB_BELOW  = 1.6                # how far the shell reaches below the PCB underside
-PEG_D      = 1.0                # pegs: 0.30 / 0.45 mm slack in the 1.6 / 1.9 holes
+PEG_D      = (1.0, 0.8)         # pegs in the 1.9 / 1.6 holes (battery-side, hinge-side)
 BATTERY    = (20.0, 5.2, 9.0)   # length, width, height standing on edge; seen from
                                 # above the pouch has fully rounded ends
 BAT_X      = 0.0                # battery centre along X (where the bay is widest)
@@ -115,7 +115,6 @@ ZPCB   = Z0 + PCB_FROM_BOTTOM               # PCB underside (standing plane)
 Z_TOP  = ZPCB + PCB_FROM_TOP                # highest point (hinge carrier on the lip)
 SEAM   = Z_TOP - max(LIP_H + SKIRT_H, LEDGE_T + CLR + SAG + CLIP_TOP_T)   # rim plane
 Z_SLOT = SEAM + LEDGE_T + CLR + SAG         # underside of the upper hinge tab
-PCB_X0 = min(x for x, _ in PCB_SHAPE)       # PCB edge at the hinge end
 PCB_Y1 = max(y for _, y in PCB_SHAPE)       # PCB edge on the battery side
 KEY_XY = (XH - SKIRT_OUT + KEY / 2, YB + SKIRT_OUT - KEY / 2)   # keycap centre
 ABOVE  = (SEAM - 1, Z_TOP + 1)              # z-range for cutters above the rim
@@ -200,7 +199,7 @@ def support_plans():
 
 
 def pcb_supports():
-    """Rails under two PCB edges, a block under the USB-C shell (takes the push when a
+    """A rail under the battery-side PCB edge, a block under the USB-C shell (takes the push when a
     cable goes in; stops CLR under the shell, clear of its side legs), and a
     shouldered peg for each locating hole."""
     s = slab((1, 8.4), (PCB_Y1 - 1.0, PCB_Y1), (ZF, ZPCB))              # battery side
@@ -209,9 +208,8 @@ def pcb_supports():
                     .polyline(list(plan.exterior.coords)[:-1]).close().extrude(ZPCB - ZF))
     s = s.union(slab((USB_X[0] + 0.6, USB_X[1] - 0.6), (USB_Y0 + 0.2, USB_Y0 + 4.2),
                      (ZF, ZPCB - USB_BELOW - CLR)))                       # under the USB-C
-    s = s.union(slab((PCB_X0 - 0.4, PCB_X0 + 1.0), (-3, 3), (ZF, ZPCB)))  # hinge end
-    for x, y in PCB_HOLES:
-        s = s.union(cyl(x, y, 3.2, (ZF, ZPCB))).union(cyl(x, y, PEG_D, (ZPCB, ZPCB + PCB_T + 0.4)))
+    for (x, y), d in zip(PCB_HOLES, PEG_D):
+        s = s.union(cyl(x, y, 3.2, (ZF, ZPCB))).union(cyl(x, y, d, (ZPCB, ZPCB + PCB_T + 0.4)))
     return s
 
 
@@ -292,7 +290,7 @@ def validate(box):
                PCB_Y1 + CLR + r + 1e-3).buffer(r, 32)            # top view: stadium
     pcb = (cq.Workplane("XY").workplane(offset=ZPCB + 0.01).polyline(PCB_SHAPE).close()
            .extrude(PCB_T - 0.01))
-    pegs = len(PCB_HOLES) * 3.1416 * PEG_D ** 2 / 4 * (PCB_T - 0.01)
+    pegs = sum(3.1416 * d ** 2 / 4 for d in PEG_D) * (PCB_T - 0.01)
     shell_wall = ring(CLR, -CLR, (SEAM + 0.01, SEAM + LIP_H + SKIRT_H))   # where the shell sits
     hinge_zone = slab((XH - 1, XH + 3), (-TAB_W / 2, TAB_W / 2), (SEAM, Z_TOP + 1))
     failures = {
@@ -320,7 +318,7 @@ def validate(box):
             min(Polygon(PCB_SHAPE).buffer(CLR).exterior.distance(Point(XS - SCREW_EDGE, y))
                 for y in (SCREW_DY / 2, -SCREW_DY / 2)) - DRIVER_D / 2 < 0.5,
         "no feature under two extrusions wide":
-            min(WALL, SKIRT_OUT - CLR, PEG_D, SUPPORT_D, CLIP_TOP_T, TAB_T) < MIN_T - 1e-6,
+            min(WALL, SKIRT_OUT - CLR, *PEG_D, SUPPORT_D, CLIP_TOP_T, TAB_T) < MIN_T - 1e-6,
     }
     for name, failed in failures.items():
         print(("FAIL  " if failed else "ok    ") + name)
