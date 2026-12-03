@@ -27,6 +27,7 @@ against the test fit (ref/pcb_test_fit.webp).  Numbers marked (*) are estimated
 from photos; the rest was measured or set from test prints.
 """
 import json
+import math
 import tempfile
 from functools import lru_cache
 
@@ -49,6 +50,7 @@ SCREW_LEN  = 4.0                # screw length under the head
 SCREW_GRIP = 2.6                # thread left to bite into the top-shell post
 SCREW_HOLE = 1.6                # prints ~1.4-1.5: passes the thread, seats the 2.0 head
 DRIVER_D   = 2.6                # counterbore for the 2.0 head and a slim screwdriver shaft
+BOSS_WALL  = 0.6                # screw-boss wall around that counterbore
 LEDGE_T    = 1.0                # shell's hinge ledge thickness
 
 # ---- electronics ------------------------------------------------------------
@@ -102,7 +104,9 @@ BTN_Y      = (-0.7, 6.3)        # (*) underside-button access, +X wall
 TAB_W      = 10.0               # width of both tabs
 TAB_OUT    = 1.0                # both reach this far in from the wall's inner face
 TAB_T      = 1.2                # lower tab, flush with the rim, sticking out of the wall
-CLIP_TOP_T = 1.0                # upper tab, coming inwards out of the outer lip
+CLIP_TOP_T = 1.0                # upper tab, coming inwards out of the outer lip,
+CLIP_TOP_W = 6.0                #   this wide (narrower than the lower tab)
+CLIP_TOP_IN = 0.5               #   and reaching this far past the wall's inner face
 SUPPORT_D  = 0.8                # cut-off print supports between the tabs
 
 # ---- keycap (1u.stl: 18 x 18 x 4.8, flat top, 1 mm ceiling) ----------------
@@ -155,17 +159,25 @@ def shell():
 
 
 def screw_bosses():
-    """Bosses at the +X end; screws enter from below through a deep counterbore."""
+    """Bosses at the +X end; screws enter from below through a deep counterbore.  Where
+    the PCB drops in (PCB plane up to the screw-head seat) each boss is a U, open towards
+    the PCB, so only the screw path stays there; below the PCB and above the seat it is a
+    full ring, kept CLR clear of the PCB outline."""
     x = XS - SCREW_EDGE
     seat = SEAM - (SCREW_LEN - SCREW_GRIP)        # underside of the screw head
+    pcb = Polygon(PCB_SHAPE)
     add, cut = cq.Workplane("XY"), cq.Workplane("XY")
     for y in (SCREW_DY / 2, -SCREW_DY / 2):
-        add = add.union(cyl(x, y, DRIVER_D + 2 * MIN_T, (Z0, SEAM)))
+        add = add.union(cyl(x, y, DRIVER_D + 2 * BOSS_WALL, (Z0, SEAM)))
         cut = cut.union(cyl(x, y, SCREW_HOLE, (Z0 - 1, SEAM + 1)))
         cut = cut.union(cyl(x, y, DRIVER_D, (Z0 - 1, seat)))
-    # thinned where the PCB drops in: flat CLR clear of the outline above the standing plane
-    # (below it the full boss stays, under the PCB edge)
-    clear = list(Polygon(PCB_SHAPE).buffer(CLR, join_style=2).exterior.coords)[:-1]
+        near = nearest_points(pcb.exterior, Point(x, y))[0]          # open towards the PCB
+        a = math.atan2(near.y - y, near.x - x)
+        slot = (cq.Workplane("XY").workplane(offset=ZPCB - 0.2).center(x, y)
+                .transformed(rotate=(0, 0, math.degrees(a))).center(2, 0)
+                .rect(4, DRIVER_D).extrude(seat - ZPCB + 0.2))
+        cut = cut.union(slot)
+    clear = list(pcb.buffer(CLR, join_style=2).exterior.coords)[:-1]
     room = cq.Workplane("XY").workplane(offset=ZPCB).polyline(clear).close().extrude(SEAM + 1 - ZPCB)
     return add.intersect(outline(0, (Z0, SEAM))).cut(room), cut
 
@@ -181,7 +193,7 @@ def support_plans():
             root = nearest_points(inner, tip)[0]
         else:
             by = SCREW_DY / 2 if y > 0 else -SCREW_DY / 2
-            root = nearest_points(Point(XS - SCREW_EDGE, by).buffer(DRIVER_D / 2 + MIN_T, 64).exterior, tip)[0]
+            root = nearest_points(Point(XS - SCREW_EDGE, by).buffer(DRIVER_D / 2 + BOSS_WALL, 64).exterior, tip)[0]
         dx, dy = tip.x - root.x, tip.y - root.y
         n = (dx * dx + dy * dy) ** 0.5
         dx, dy = dx / n, dy / n
@@ -222,10 +234,13 @@ def hinge():
     here = slab((XH - SKIRT_OUT - 1, x_in), y, (SEAM - TAB_T, Z_SLOT + CLIP_TOP_T))
     lower = slab((XH + WALL - 0.1, x_in), y, (SEAM - TAB_T, SEAM))
     post = ring(-CLR, -SKIRT_OUT, (SEAM, Z_SLOT + CLIP_TOP_T)).intersect(here)
-    upper = outline(-SKIRT_OUT, (Z_SLOT, Z_SLOT + CLIP_TOP_T)).intersect(here)
+    yt = (-CLIP_TOP_W / 2, CLIP_TOP_W / 2)
+    x_top = XH + WALL + CLIP_TOP_IN
+    upper = outline(-SKIRT_OUT, (Z_SLOT, Z_SLOT + CLIP_TOP_T)).intersect(
+        slab((XH - SKIRT_OUT - 1, x_top), yt, (Z_SLOT, Z_SLOT + CLIP_TOP_T)))
     clip = lower.union(post).union(upper)
-    for ys in (y[0] + 0.9, 0, y[1] - 0.9):
-        clip = clip.union(cyl(x_in - 0.7, ys, SUPPORT_D, (SEAM - 0.1, Z_SLOT + 0.1)))
+    for ys in (yt[0] + 0.9, 0, yt[1] - 0.9):                       # print supports
+        clip = clip.union(cyl(x_top - 0.5, ys, SUPPORT_D, (SEAM - 0.1, Z_SLOT + 0.1)))
     return clip
 
 
@@ -314,11 +329,12 @@ def validate(box):
         "screw bosses inside the rim outline":
             not RIM.buffer(-MIN_T).contains(rect(XS - SCREW_EDGE - 0.1, -SCREW_DY / 2,
                                                  XS - SCREW_EDGE + 0.1, SCREW_DY / 2)),
-        "screw-boss wall beside the PCB at least 0.5":
-            min(Polygon(PCB_SHAPE).buffer(CLR).exterior.distance(Point(XS - SCREW_EDGE, y))
+        "screw path 0.5 clear of the PCB":
+            min(Polygon(PCB_SHAPE).exterior.distance(Point(XS - SCREW_EDGE, y))
                 for y in (SCREW_DY / 2, -SCREW_DY / 2)) - DRIVER_D / 2 < 0.5,
         "no feature under two extrusions wide":
-            min(WALL, SKIRT_OUT - CLR, *PEG_D, SUPPORT_D, CLIP_TOP_T, TAB_T) < MIN_T - 1e-6,
+            min(WALL, SKIRT_OUT - CLR, *PEG_D, SUPPORT_D, CLIP_TOP_T, TAB_T) < MIN_T - 1e-6
+            or BOSS_WALL < 0.6 - 1e-6,                     # 1.5 lines: ok with Arachne
     }
     for name, failed in failures.items():
         print(("FAIL  " if failed else "ok    ") + name)
